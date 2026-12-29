@@ -58,9 +58,9 @@ def density_profile(
     Returns
     -------
     DensityProfileResult
-        One (nbins, 3) array per selection; nbins may differ between selections.
-        Columns contain bin center
-        in nm, number density in nm^-3, and standard error in nm^-3.
+        One (nbins, 3) array per selection; nbins may differ between
+        selections. Columns contain bin center in nm, number density
+        in nm^-3, and standard error in nm^-3.
         Call the result's save() method to write the profiles to files.
 
     Raises
