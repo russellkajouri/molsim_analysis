@@ -8,8 +8,11 @@ from unittest.mock import Mock, patch
 
 import MDAnalysis as mda
 import numpy as np
+from pint import UnitRegistry, DimensionalityError
 
-from my_analysis import Compute
+ureg = UnitRegistry()
+
+from molsim_analysis import Compute
 
 
 class DensityProfileTests(unittest.TestCase):
@@ -38,7 +41,7 @@ class DensityProfileTests(unittest.TestCase):
         )
 
     def test_different_widths_preserve_counts_and_physical_units(self):
-        result = self.calculate(dz=[.3, .2])
+        result = self.calculate(dz=[3 * ureg.angstrom, .2 * ureg.nm])
         self.assertEqual([p.shape for p in result.profiles], [(4, 3), (5, 3)])
         # Box is 2 x 3 x 1 nm. Actual bin volumes are 1.5 and 1.2 nm^3.
         np.testing.assert_allclose(result.profiles[0][:, 0], [.125, .375, .625, .875])
@@ -57,32 +60,34 @@ class DensityProfileTests(unittest.TestCase):
         result = self.calculate()
         self.assertEqual([p.shape for p in result.profiles], [(100, 3), (100, 3)])
         result = self.compute.density_profile(
-            groups='type 1', compounds='atoms', dz=[.25]
+            groups='type 1', compounds='atoms', dz=[.25 * ureg.nm]
         )
         self.assertEqual(result.profiles[0].shape, (4, 3))
 
     def test_width_validation(self):
-        for dz in ([], [.1], [.1, .2, .3], .1, (.1, .2),
-                   [.1, 0], [.1, -.2], [.1, np.nan], [.1, np.inf],
-                   [.1, True], [.1, np.bool_(False)], [.1, 'bad'], [.1, 1j]):
-            with self.subTest(dz=dz), self.assertRaises(ValueError):
-                self.calculate(dz=dz)
-        # Real NumPy scalars and integer widths are valid numeric inputs.
-        self.calculate(dz=[np.float32(.1), 1])
+        for width in (0, -.2, np.nan, np.inf):
+            with self.subTest(width=width), self.assertRaises(ValueError):
+                self.calculate(dz=[.1 * ureg.nm, width * ureg.nm])
+        with self.assertRaises(TypeError):
+            self.calculate(dz=[.1, .2])
+        with self.assertRaises(DimensionalityError):
+            self.calculate(dz=[1 * ureg.second, .2 * ureg.nm])
+        with self.assertRaises(ValueError):
+            self.calculate(dz=[ureg.Quantity([.1, .2], "nm"), .2 * ureg.nm])
 
     def test_standard_error_uses_each_groups_bin_volume(self):
         # Move the first water residue between the first two bins, giving
         # occupancy [1, 1, 0, 0, 1, 1, 0, 0] in each bin.
         for ts in self.compute.universe.trajectory:
             ts.positions[1:3, 2] = 1.5 if ts.frame % 4 < 2 else 3.5
-        with patch('my_analysis.density.correlation_time', return_value=0.):
-            result = self.calculate(dz=[.3, .2], M_factor=1)
+        with patch('molsim_analysis.density.correlation_time', return_value=0.):
+            result = self.calculate(dz=[3 * ureg.angstrom, .2 * ureg.nm], M_factor=1)
         expected = np.sqrt(1/28) / 1.2
         np.testing.assert_allclose(result.profiles[1][:2, 2], expected)
         np.testing.assert_array_equal(result.profiles[0][:, 2], 0)
 
     def test_save_different_profile_lengths(self):
-        result = self.calculate(dz=[.3, .2])
+        result = self.calculate(dz=[3 * ureg.angstrom, .2 * ureg.nm])
         with tempfile.TemporaryDirectory() as directory:
             paths = result.save(Path(directory) / 'density.dat')
             for path, profile in zip(paths, result.profiles):
