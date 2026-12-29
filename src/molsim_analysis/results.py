@@ -6,6 +6,7 @@ from typing import Literal
 
 import numpy as np
 from numpy.typing import NDArray
+from pint import Quantity
 
 
 @dataclass
@@ -101,7 +102,7 @@ class DensityProfileResult:
         bulk_like_region: tuple | None = None,
         split_point: float | None = None,
         selection: int | None = None,
-        kT: float | None = None,
+        kT: Quantity | None = None,
     ) -> tuple[NDArray, float, float]:
         """Compute a density-derived potential of mean force (PMF).
 
@@ -116,20 +117,26 @@ class DensityProfileResult:
             uses the full profile, independently of this cutoff.
         selection : int
             Zero-based index of the profile to analyze.
-        kT : float
-            Positive finite thermal energy. For molar energies, pass RT
-            (for example in kJ/mol); otherwise pass k_B T. The returned
-            PMF and error have the same energy units as kT.
+        kT : Quantity
+            Positive, finite scalar molar thermal energy (RT), supplied as
+            a Pint quantity with units convertible to kcal/mol, such as
+            kJ/mol. PMF and error are returned as magnitudes in kcal/mol.
 
         Returns
         -------
-        numpy.ndarray
-            Array with columns z in nm, PMF, and approximate standard error.
+        tuple[numpy.ndarray, float, float]
+            Array with columns z in nm, PMF in kcal/mol, and approximate
+            standard error in kcal/mol, followed by the bulk mean density
+            and its standard error (both in nm^-3).
             PMF = -kT * log(rho / rho_bulk). Zero-density bins have infinite
             PMF and NaN error. Unknown input errors propagate as NaN.
 
         Raises
         ------
+        TypeError
+            If kT is not a Pint quantity.
+        pint.DimensionalityError
+            If kT does not have molar energy dimensions.
         ValueError
             If inputs or profile values are invalid, no bins lie in the
             reference or output region, or the bulk mean is not positive.
@@ -152,13 +159,18 @@ class DensityProfileResult:
             or selection >= len(self.selections)
         ):
             raise ValueError("selection must be a valid profile index")
+        if not isinstance(kT, Quantity):
+            raise TypeError(
+                "kT must be a Pint quantity with molar energy units")
+        kT_value = np.asarray(kT.to("kcal/mol").magnitude)
         if (
-            isinstance(kT, (bool, np.bool_))
-            or not isinstance(kT, (int, float, np.integer, np.floating))
-            or not np.isfinite(kT)
-            or kT <= 0
+            kT_value.ndim != 0
+            or kT_value.dtype.kind not in "iuf"
+            or not np.isfinite(kT_value)
+            or kT_value <= 0
         ):
-            raise ValueError("kT must be a positive finite thermal energy")
+            raise ValueError("kT must be a positive finite scalar molar energy")
+        kT_value = float(kT_value)
 
         profile = np.asarray(self.profiles[selection], dtype=float)
         if profile.ndim != 2 or profile.shape[1] != 3 or len(profile) == 0:
@@ -208,14 +220,15 @@ class DensityProfileResult:
         positive = density > 0
         pmf = np.full(density.shape, np.inf)
         pmf_err = np.full(density.shape, np.nan)
-        pmf[positive] = -kT * (
+        pmf[positive] = -kT_value * (
             np.log(density[positive]) - np.log(mean_rho)
         )
-        pmf_err[positive] = kT * np.hypot(
+        pmf_err[positive] = kT_value * np.hypot(
             rho_err[output_mask][positive] / density[positive],
             err_rho / mean_rho,
         )
-        return np.column_stack((z[output_mask], pmf, pmf_err)), mean_rho, err_rho
+        return np.column_stack((z[output_mask], pmf, pmf_err)), \
+            mean_rho, err_rho
 
 
 @dataclass

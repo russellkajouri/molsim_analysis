@@ -3,6 +3,7 @@
 import numpy as np
 from maicos.lib.math import correlation_time
 from MDAnalysis.lib.log import ProgressBar
+from pint import Quantity
 
 from .results import DensityProfileResult
 
@@ -13,7 +14,7 @@ def density_profile(
     end: int | float = np.inf,
     step: int = 1,
     M_factor: int = 100,
-    dz: list[float] | None = None,
+    dz: list[Quantity] | None = None,
     groups: list | str | None = None,
     compounds: list | str | None = None,
 ) -> DensityProfileResult:
@@ -38,11 +39,12 @@ def density_profile(
         Larger values produce longer blocks and fewer block averages.
         For nonconstant series, the standard error is NaN if fewer than
         two complete blocks are available.
-    dz : list[float], optional
-        Positive, finite bin widths in nm, one per selection in the same
-        order as groups. None uses 0.01 nm for every selection. Each profile
-        divides the box into equal bins whose actual width is at most its
-        requested width. For carbon and water, use e.g. [0.1, 0.01].
+    dz : list[Quantity], optional
+        Positive, finite scalar Pint lengths, converted to nm,
+        one per selection in the same order as groups.
+        None uses 0.01 nm for every selection. Each profile divides the
+        box into equal bins whose actual width is at most its requested
+        width. For example, use [ureg.Quantity(1, "angstrom")].
     groups : str or list of str
         Required MDAnalysis selection string or nonempty list of strings.
         Each selection must contain atoms and defines a separate profile.
@@ -63,10 +65,14 @@ def density_profile(
 
     Raises
     ------
+    TypeError
+        If a supplied bin width is not a Pint quantity.
+    pint.DimensionalityError
+        If a supplied bin width does not have length units.
     ValueError
         If parameters are invalid, selections are empty, no frames are
         selected, box dimensions are invalid or change, the box is not
-        orthogonal, or counted positions are nonfinite.
+        orthogonal, or counted positions are non-finite.
 
     Notes
     -----
@@ -109,7 +115,12 @@ def density_profile(
         self.logger.warning(
             "dz values are not selected, default 0.01 nm each selection")
     elif isinstance(dz, list) and len(dz) == len(selections):
-        widths = list(dz)
+        widths = []
+        for width in dz:
+            if not isinstance(width, Quantity):
+                raise TypeError(
+                    "Each dz must be a Pint quantity with length units")
+            widths.append(width.to("nm").magnitude)
     else:
         raise ValueError(
             "dz must be None or a list with one width per selection")

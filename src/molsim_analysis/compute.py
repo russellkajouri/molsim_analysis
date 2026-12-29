@@ -227,7 +227,7 @@ class Compute:
         start: int = 0,
         end: int = np.inf,
         step: int = 1,
-        dz: list[float] | None = None,
+        dz: list[Quantity] | None = None,
         groups: list | str | None = None,
         compounds: list | str | None = None,
         M_factor: int = 100,
@@ -245,11 +245,11 @@ class Compute:
             frames. Frame indices beyond the trajectory are clipped.
         step : int, optional
             Positive frame stride. Defaults to 1.
-        dz : list[float], optional
-            Positive, finite bin widths in nm, one per selection in the same
+        dz : list[pint.Quantity], optional
+            Positive, finite scalar Pint lengths converted to nm, one per selection in the same
             order as groups. None uses 0.01 nm for every selection. Each
             profile uses equal bins whose actual width is at most its
-            requested width. For carbon and water, use e.g. [0.1, 0.01].
+            requested width. For example, use [self.Q_(1, "angstrom")].
         M_factor : int, optional
             Positive integer multiplier for the block length used to estimate
             standard errors. Defaults to 100. For each bin, the block length
