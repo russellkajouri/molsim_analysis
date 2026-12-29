@@ -1,0 +1,23 @@
+__pycache__/
+*.pyc
+*.egg-info/
+.venv/
+.env
+build/
+dist/
+.ipynb_checkpoints/
+.vscode/
+.DS_Store
+
+.agents
+.aws
+.codex
+
+# Simulation data
+*.xtc
+*.trr
+*.dcd
+*.h5
+*.hdf5
+*.npy
+*.npz

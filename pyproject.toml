@@ -1,0 +1,22 @@
+[build-system]
+build-backend = "setuptools.build_meta"
+requires = ["setuptools>=68"]
+
+[project]
+dependencies = [
+  "numpy",
+  "MDAnalysis",
+  "maicos",
+  "pint",
+]
+
+name = "molsim-analysis"
+requires-python = ">=3.10"
+version = "0.1.0"
+
+[project.optional-dependencies]
+docs = ["pdoc"]
+plot = ["matplotlib"]
+
+[tool.setuptools.packages.find]
+where = ["src"]
