@@ -76,11 +76,12 @@ def density_profile(
 
     Notes
     -----
-    Residue mode uses only the selected atoms of each residue and requires
-    masses. Atom mode counts each selected atom and does not require masses. Coordinates are assumed to be in
-    angstroms and are converted to nm. Residues must already be whole;
-    this method does not unwrap or wrap coordinates. Centers outside
-    [0, Lz] are excluded with a warning.
+    Residue mode uses only the selected atoms of each residue and
+    requires masses. Atom mode counts each selected atom and does not
+    require masses. Coordinates are assumed to be in angstroms and are
+    converted to nm. Residues must already be whole; this method does
+    not unwrap or wrap coordinates. Centers outside [0, Lz] are
+    excluded with a warning.
 
     Standard errors use correlation-based block averaging. Unavailable
     estimates are NaN; constant series have zero error for two or more
