@@ -7,6 +7,7 @@ from typing import Literal
 import numpy as np
 from numpy.typing import NDArray
 from pint import Quantity
+from scipy.signal import find_peaks
 
 
 @dataclass
@@ -97,7 +98,7 @@ class DensityProfileResult:
             paths.append(candidate)
         return paths
 
-    def gives_PMF(
+    def results_PMF(
         self,
         bulk_like_region: tuple | None = None,
         split_point: float | None = None,
@@ -229,6 +230,83 @@ class DensityProfileResult:
         )
         return np.column_stack((z[output_mask], pmf, pmf_err)), \
             mean_rho, err_rho
+
+    def returns_extrema(
+        self,
+        selection: int = 0,
+        M: int = 1,
+        *,
+        prominence: float | None = None,
+        distance: float | None = None,
+    ) -> dict[str, NDArray]:
+        """Return the first M local maxima and minima in increasing z order.
+
+        Parameters
+        ----------
+        selection : int, optional
+            Zero-based density profile index. Defaults to 0.
+        M : int, optional
+            Positive maximum number of extrema of each kind. Defaults to 1.
+        prominence : float, optional
+            Minimum prominence of maxima and minima, in nm^-3. Passed to
+            scipy.signal.find_peaks to filter small fluctuations.
+        distance : float, optional
+            Minimum separation between extrema of the same kind, in bins
+            (not nm). Must be at least 1. Passed to find_peaks.
+
+        Returns
+        -------
+        dict[str, numpy.ndarray]
+            Keys "maxima" and "minima" contain copies of profile rows:
+            z [nm], density [nm^-3], and standard error [nm^-3]. Each array
+            has shape (n, 3), where n <= M. Missing extrema give (0, 3).
+
+        Notes
+        -----
+        Maxima are found in density; minima are found in its negative.
+        Endpoints are excluded. Flat peaks use SciPy's middle-bin rule.
+        No smoothing or interpolation is applied. The profile is unchanged.
+
+        Raises
+        ------
+        ValueError
+            If the selection, M, profile, or peak filter is invalid.
+        """
+        if (
+            isinstance(selection, (bool, np.bool_))
+            or not isinstance(selection, (int, np.integer))
+            or not 0 <= selection < len(self.profiles)
+        ):
+            raise ValueError("selection must be a valid profile index")
+        if isinstance(M, (bool, np.bool_)) or \
+                not isinstance(M, (int, np.integer)) or M < 1:
+            raise ValueError("M must be a positive integer")
+        for name, value, minimum in (
+            ("prominence", prominence, 0), ("distance", distance, 1)
+        ):
+            if value is not None and (
+                isinstance(value, (bool, np.bool_))
+                or not isinstance(value, (int, float, np.integer, np.floating))
+                or not np.isfinite(value)
+                or value < minimum
+            ):
+                raise ValueError(
+                    f"{name} must be finite and at least {minimum}")
+        profile = np.asarray(self.profiles[selection], dtype=float)
+        if profile.ndim != 2 or profile.shape[1] != 3 or len(profile) == 0:
+            raise ValueError("The profile must be a nonempty (nbins, 3) array")
+        z, rho, _ = profile.T
+        if not np.all(np.isfinite(z)) or np.any(np.diff(z) <= 0):
+            raise ValueError(
+                "Bin centers must be finite and strictly increasing")
+        if not np.all(np.isfinite(rho)) or np.any(rho < 0):
+            raise ValueError("Densities must be finite and nonnegative")
+        maxima, _ = find_peaks(rho, prominence=prominence, distance=distance)
+        minima, _ = find_peaks(-rho, prominence=prominence, distance=distance)
+        return {
+            "maxima": profile[maxima[:M]].copy(),
+            "minima": profile[minima[:M]].copy(),
+        }
 
 
 @dataclass
