@@ -1,6 +1,8 @@
 """Analysis results and their file output methods."""
 
-from dataclasses import dataclass
+import logging
+from collections.abc import Sequence
+from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Literal
 
@@ -31,6 +33,11 @@ class DensityProfileResult:
     """
     profiles: list[NDArray]
     selections: list[str]
+    logger: logging.Logger = field(
+        default_factory=lambda: logging.getLogger(__name__),
+        repr=False,
+        compare=False,
+    )
 
     def save(self, filename: str | Path) -> list[Path]:
         """Write profiles to text files without overwriting existing files.
@@ -96,6 +103,7 @@ class DensityProfileResult:
                     ),
                 )
             paths.append(candidate)
+            self.logger.info("DPR, saving data ...")
         return paths
 
     def results_PMF(
@@ -104,6 +112,8 @@ class DensityProfileResult:
         split_point: float | None = None,
         selection: int | None = None,
         kT: Quantity | None = None,
+        save: Path | str | None = None,
+        fmt: str | Sequence[str] = "%.10e",
     ) -> tuple[NDArray, float, float]:
         """Compute a density-derived potential of mean force (PMF).
 
@@ -122,6 +132,8 @@ class DensityProfileResult:
             Positive, finite scalar molar thermal energy (RT), supplied as
             a Pint quantity with units convertible to kcal/mol, such as
             kJ/mol. PMF and error are returned as magnitudes in kcal/mol.
+        save: Path | str (optional)
+            Path or string of a filename for writing the PMF data
 
         Returns
         -------
@@ -209,7 +221,8 @@ class DensityProfileResult:
         else:
             if (
                 isinstance(split_point, (bool, np.bool_))
-                or not isinstance(split_point, (int, float, np.integer, np.floating))
+                or not isinstance(split_point,
+                                  (int, float, np.integer, np.floating))
                 or not np.isfinite(split_point)
             ):
                 raise ValueError("split_point must be a finite position in nm")
@@ -228,6 +241,20 @@ class DensityProfileResult:
             rho_err[output_mask][positive] / density[positive],
             err_rho / mean_rho,
         )
+
+        if save is not None:
+            if not isinstance(save, (str, Path)):
+                self.logger.warning(
+                    f"save command is not valid, execution continued")
+            np.savetxt(
+                str(save),
+                np.column_stack((z[output_mask], pmf, pmf_err)),
+                header='z[nm] Delta_W[kcal/mol] err',
+                comments=f'mean_num_density[1/nm^3] {mean_rho:.3f}'
+                f' +- {err_rho:.3f}',
+                fmt=fmt
+            )
+            self.logger.info(f'DPR, PMF data is dumped {str(save):s}')
         return np.column_stack((z[output_mask], pmf, pmf_err)), \
             mean_rho, err_rho
 
@@ -303,6 +330,7 @@ class DensityProfileResult:
             raise ValueError("Densities must be finite and nonnegative")
         maxima, _ = find_peaks(rho, prominence=prominence, distance=distance)
         minima, _ = find_peaks(-rho, prominence=prominence, distance=distance)
+        self.logger.info("DPR, extrema are ready ...")
         return {
             "maxima": profile[maxima[:M]].copy(),
             "minima": profile[minima[:M]].copy(),
