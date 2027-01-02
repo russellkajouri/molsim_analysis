@@ -7,6 +7,7 @@ from pathlib import Path, PurePath
 
 import MDAnalysis as mda
 import numpy as np
+from MDAnalysis.core.groups import AtomGroup
 from numpy.typing import NDArray
 from pint import Quantity, UnitRegistry
 
@@ -15,6 +16,7 @@ from .pressure import (
     mean_pressure_on_slit_normal as _mean_pressure_on_slit_normal,
 )
 from .results import DensityProfileResult, MeanPressureResult
+from .umbrella_snapshots import _extract_umbrella_snapshots
 
 
 class Compute:
@@ -353,4 +355,41 @@ class Compute:
         return _mean_pressure_on_slit_normal(
             self, ftop=top_force, fbot=bottom_force,
             surface_area=surface_area, M_factor_max=M_factor_max
+        )
+
+    def extract_umbrella_snapshots(
+        self,
+        dz: Quantity | None = None,
+        des_range: tuple[float, float] | None = None,
+        massless: AtomGroup | None = None,
+        pullgroup: AtomGroup | None = None,
+        refgroup: AtomGroup | None = None,
+        sampling_data_address: str | Path = 'sampling_PMF',
+    ) -> NDArray[np.int_]:
+        """Write umbrella-window snapshots and return selected frame indices.
+
+        Supply a positive scalar length Quantity for ``dz``, a pair of
+        nonnegative COM separations in angstrom for ``des_range``, and
+        nonempty ``pullgroup`` and ``refgroup`` AtomGroups from the loaded
+        Universe. The upper range bound is excluded; the lower bound is
+        adjusted to the reference group's upper surface relative to its COM.
+
+        ``sampling_data_address`` is the output directory, created if needed.
+        Existing output files are overwritten. ``position.dat`` contains
+        target centers and ``selected_positions.dat`` contains actual
+        separations. ``massless`` is an optional compatibility argument and
+        does not alter topology masses.
+
+        Requires bonds and valid box dimensions for fragment unwrapping.
+        Groups must occupy the intended relative periodic image. The original
+        trajectory frame is restored after sampling.
+        """
+        return _extract_umbrella_snapshots(
+            self,
+            dz=dz,
+            des_range=des_range,
+            massless=massless,
+            pullgroup=pullgroup,
+            refgroup=refgroup,
+            sampling_data_address=sampling_data_address,
         )
