@@ -12,7 +12,6 @@ def _extract_umbrella_snapshots(
     self,
     dz: Quantity | None = None,
     des_range: tuple[float, float] | None = None,
-    massless: AtomGroup | None = None,
     pullgroup: AtomGroup | None = None,
     refgroup: AtomGroup | None = None,
     sampling_data_address: str | Path = 'sampling_PMF',
@@ -25,8 +24,6 @@ def _extract_umbrella_snapshots(
     z separations; this assumes that both groups share the intended periodic
     image. Fragment unwrapping requires bonds and valid box dimensions.
 
-    ``massless`` is an optional compatibility argument. It does not change
-    topology masses; COM calculations use the masses already in the Universe.
     ``position.dat`` records target centers, while ``selected_positions.dat``
     records actual separations. Existing output files are overwritten.
     """
@@ -46,9 +43,6 @@ def _extract_umbrella_snapshots(
         if not np.isfinite(atoms.masses).all() or atoms.total_mass() <= 0:
             raise ValueError(
                 f'{name} must have finite masses and positive total mass')
-    if massless is not None:
-        if not isinstance(massless, AtomGroup) or massless.universe is not universe:
-            raise ValueError('massless must be an AtomGroup from self.universe')
 
     if not isinstance(des_range, tuple) or len(des_range) != 2:
         raise ValueError(

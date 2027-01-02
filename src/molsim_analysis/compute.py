@@ -361,7 +361,6 @@ class Compute:
         self,
         dz: Quantity | None = None,
         des_range: tuple[float, float] | None = None,
-        massless: AtomGroup | None = None,
         pullgroup: AtomGroup | None = None,
         refgroup: AtomGroup | None = None,
         sampling_data_address: str | Path = 'sampling_PMF',
@@ -377,8 +376,7 @@ class Compute:
         ``sampling_data_address`` is the output directory, created if needed.
         Existing output files are overwritten. ``position.dat`` contains
         target centers and ``selected_positions.dat`` contains actual
-        separations. ``massless`` is an optional compatibility argument and
-        does not alter topology masses.
+        separations.
 
         Requires bonds and valid box dimensions for fragment unwrapping.
         Groups must occupy the intended relative periodic image. The original
@@ -388,7 +386,6 @@ class Compute:
             self,
             dz=dz,
             des_range=des_range,
-            massless=massless,
             pullgroup=pullgroup,
             refgroup=refgroup,
             sampling_data_address=sampling_data_address,
